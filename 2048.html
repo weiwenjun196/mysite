@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2048 · weiwenjun</title>
+<link rel="icon" href="avatar.jpg" type="image/jpeg">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600&display=swap');
+
+html, body{ margin:0; height:100%; overflow:hidden; }
+body{
+  font-family:'Inter', Arial, sans-serif;
+  color:#fbfcfe;
+  -webkit-user-select:none; user-select:none;
+}
+.section{
+  position:fixed; inset:0;
+  display:flex; justify-content:center; align-items:center;
+  text-align:center; overflow:hidden;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255,255,255,0.16), transparent 55%),
+    linear-gradient(165deg, #5e93e8 0%, #6fa3ee 38%, #8cbcf2 75%, #aed0f5 100%);
+}
+
+/* back link — same row style as homepage nav */
+.nav-menu{
+  position:fixed; top:26px; left:28px; z-index:3; width:200px;
+  opacity:0; animation:fadeButton .8s ease forwards; animation-delay:.45s;
+}
+.action-row{
+  display:flex; align-items:center; justify-content:space-between;
+  padding:14px 4px;
+  border-top:1px solid rgba(255,255,255,0.22);
+  border-bottom:1px solid rgba(255,255,255,0.22);
+  text-decoration:none; color:#fff; cursor:pointer;
+  font-size:15px; font-weight:500; letter-spacing:.2px;
+  transition:padding-left .3s ease;
+}
+.action-row:hover{ padding-left:14px; }
+.action-row:hover .action-arrow{ transform:translateX(-4px); opacity:1; }
+.action-arrow{ display:flex; opacity:.75; transition:transform .3s ease, opacity .3s ease; }
+.action-arrow svg{ width:14px; height:14px; }
+a:focus-visible, button:focus-visible{ outline:2px solid #fff; outline-offset:3px; }
+
+.card{
+  display:flex; flex-direction:column; align-items:center;
+  animation:fadeIn 1s ease forwards;
+  --board:min(88vw, 400px);
+  --gap:10px;
+  --cell:calc((var(--board) - 5 * var(--gap)) / 4);
+}
+h1{
+  margin:0 0 6px;
+  font-family:'Source Serif 4', Georgia, serif;
+  font-weight:500; font-style:italic;
+  font-size:44px; letter-spacing:.2px; color:#fff;
+  text-shadow:0 2px 18px rgba(20,50,100,0.18);
+}
+.sub{
+  font-size:13px; color:rgba(255,255,255,.72); margin-bottom:18px; letter-spacing:.3px;
+}
+
+.bar{
+  width:var(--board);
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:14px;
+}
+.scores{ display:flex; gap:10px; }
+.score{
+  min-width:64px; padding:8px 14px; border-radius:14px;
+  background:rgba(255,255,255,.10);
+  border:1px solid rgba(255,255,255,.30);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  text-align:center;
+}
+.score small{ display:block; font-size:11px; color:rgba(255,255,255,.6); letter-spacing:.5px; }
+.score b{ font-size:18px; font-weight:600; font-variant-numeric:tabular-nums; }
+
+.btn{
+  display:inline-flex; align-items:center;
+  color:#fbfcfe; background:rgba(255,255,255,.10);
+  border:1px solid rgba(255,255,255,.38);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  padding:10px 24px; font-size:14px; font-weight:500; letter-spacing:.3px;
+  font-family:'Inter', sans-serif; border-radius:30px; cursor:pointer;
+  box-shadow:0 4px 18px rgba(20,40,80,.16);
+  transition:transform .25s ease, box-shadow .25s ease, background-color .25s ease, border-color .25s ease;
+}
+.btn:hover{
+  background:rgba(255,255,255,.20); border-color:rgba(255,255,255,.65);
+  transform:translateY(-2px); box-shadow:0 10px 26px rgba(20,40,80,.22);
+}
+.btn:active{ transform:translateY(0) scale(.97); }
+
+/* board */
+.board{
+  position:relative; width:var(--board); height:var(--board);
+  border-radius:22px;
+  background:rgba(255,255,255,.10);
+  border:1px solid rgba(255,255,255,.30);
+  box-shadow:0 10px 30px rgba(20,40,80,.18);
+  backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  touch-action:none; box-sizing:border-box;
+}
+.bg-cell{
+  position:absolute; width:var(--cell); height:var(--cell); border-radius:14px;
+  background:rgba(255,255,255,.14);
+  left:calc(var(--gap) + var(--c) * (var(--cell) + var(--gap)) - 1px);
+  top:calc(var(--gap) + var(--r) * (var(--cell) + var(--gap)) - 1px);
+}
+.tile{
+  position:absolute; left:-1px; top:-1px;
+  width:var(--cell); height:var(--cell);
+  transform:translate(
+    calc(var(--gap) + var(--c) * (var(--cell) + var(--gap))),
+    calc(var(--gap) + var(--r) * (var(--cell) + var(--gap))));
+  transition:transform .12s ease-out;
+}
+.inner{
+  width:100%; height:100%; border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  font-family:'Source Serif 4', Georgia, serif; font-style:italic; font-weight:600;
+  font-size:calc(var(--cell) * .42); color:#fff;
+  box-shadow:0 4px 14px rgba(20,40,80,.14);
+}
+.tile.d3 .inner{ font-size:calc(var(--cell) * .34); }
+.tile.d4 .inner{ font-size:calc(var(--cell) * .27); }
+.tile.d5 .inner{ font-size:calc(var(--cell) * .22); }
+.tile.new .inner{ animation:appear .2s ease .1s backwards; }
+.tile.pop .inner{ animation:pop .2s ease; }
+
+/* overlay */
+.overlay{
+  position:absolute; inset:0; border-radius:22px; z-index:5;
+  display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+  background:rgba(94,147,232,.62);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+}
+.overlay.show{ display:flex; animation:fadeIn .4s ease; }
+.overlay h2{
+  margin:0; font-family:'Source Serif 4', Georgia, serif; font-style:italic;
+  font-weight:500; font-size:34px;
+}
+.overlay .row{ display:flex; gap:10px; }
+
+.hint{ margin-top:18px; font-size:13px; color:rgba(255,255,255,.72); letter-spacing:.3px; }
+
+@keyframes fadeButton{ from{opacity:0; transform:translateY(15px);} to{opacity:1; transform:translateY(0);} }
+@keyframes fadeIn{ from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+@keyframes appear{ from{opacity:0; transform:scale(.4);} to{opacity:1; transform:scale(1);} }
+@keyframes pop{ 0%{transform:scale(1);} 50%{transform:scale(1.14);} 100%{transform:scale(1);} }
+
+@media (max-width:480px){
+  h1{ font-size:36px; }
+  .nav-menu{ top:18px; left:18px; width:168px; }
+  .action-row{ font-size:14px; }
+  .card{ margin-top:70px; --gap:8px; }
+}
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="section">
+  <nav class="nav-menu">
+    <a href="index.html" class="action-row">
+      <span class="action-arrow">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      </span>
+      <span>返回主页</span>
+    </a>
+  </nav>
+
+  <div class="card">
+    <h1>2048</h1>
+    <div class="sub">合并相同的数字，拼出 2048</div>
+
+    <div class="bar">
+      <div class="scores">
+        <div class="score"><small>分数</small><b id="score">0</b></div>
+        <div class="score"><small>最高</small><b id="best">0</b></div>
+      </div>
+      <button class="btn" id="restart" type="button">新游戏</button>
+    </div>
+
+    <div class="board" id="board">
+      <div class="overlay" id="overlay">
+        <h2 id="msg"></h2>
+        <div class="row">
+          <button class="btn" id="again" type="button">再来一局</button>
+          <button class="btn" id="keep" type="button" style="display:none">继续游戏</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hint">方向键 / WASD 移动，手机可滑动</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var N = 4;
+  var board = document.getElementById('board');
+  var scoreEl = document.getElementById('score');
+  var bestEl = document.getElementById('best');
+  var overlay = document.getElementById('overlay');
+  var msg = document.getElementById('msg');
+  var keepBtn = document.getElementById('keep');
+
+  var tiles, grid, score, best = 0, won, over, busy, uid;
+
+  try { best = parseInt(localStorage.getItem('best2048'), 10) || 0; } catch(e){}
+  bestEl.textContent = best;
+
+  // background cells
+  for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+    var bg = document.createElement('div');
+    bg.className = 'bg-cell';
+    bg.style.setProperty('--r', r);
+    bg.style.setProperty('--c', c);
+    board.insertBefore(bg, overlay);
+  }
+
+  function style(inner, v){
+    var low = {2:.22, 4:.30, 8:.38, 16:.46, 32:.54, 64:.62};
+    if (low[v]) {
+      inner.style.background = 'rgba(30,70,150,' + low[v] + ')';
+      inner.style.color = '#fff';
+    } else {
+      var a = {128:.80, 256:.86, 512:.91, 1024:.95}[v] || 1;
+      inner.style.background = 'rgba(255,255,255,' + a + ')';
+      inner.style.color = '#3f74cc';
+      inner.style.boxShadow = v >= 2048
+        ? '0 0 0 3px rgba(255,255,255,.45), 0 8px 26px rgba(255,255,255,.55)'
+        : '0 4px 14px rgba(20,40,80,.14)';
+    }
+  }
+
+  function paint(t){
+    t.el.style.setProperty('--r', t.r);
+    t.el.style.setProperty('--c', t.c);
+    var inner = t.el.firstChild;
+    inner.textContent = t.v;
+    t.el.className = 'tile d' + String(t.v).length + (t.cls ? ' ' + t.cls : '');
+    style(inner, t.v);
+  }
+
+  function addTile(r, c, v, isNew){
+    var el = document.createElement('div');
+    el.appendChild(document.createElement('div')).className = 'inner';
+    board.insertBefore(el, overlay);
+    var t = { id: uid++, r: r, c: c, v: v, el: el, cls: isNew ? 'new' : '' };
+    tiles.push(t);
+    grid[r][c] = t;
+    paint(t);
+    return t;
+  }
+
+  function spawn(){
+    var empty = [];
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) if (!grid[r][c]) empty.push([r, c]);
+    if (!empty.length) return;
+    var p = empty[Math.floor(Math.random() * empty.length)];
+    addTile(p[0], p[1], Math.random() < .9 ? 2 : 4, true);
+  }
+
+  function setScore(s){
+    score = s;
+    scoreEl.textContent = s;
+    if (s > best) {
+      best = s; bestEl.textContent = s;
+      try { localStorage.setItem('best2048', best); } catch(e){}
+    }
+  }
+
+  function start(){
+    if (tiles) tiles.forEach(function(t){ t.el.remove(); });
+    tiles = []; uid = 0; won = false; over = false; busy = false;
+    grid = [];
+    for (var r = 0; r < N; r++) grid.push([null, null, null, null]);
+    setScore(0);
+    overlay.classList.remove('show');
+    spawn(); spawn();
+  }
+
+  function pos(dir, i, k){
+    if (dir === 'left')  return [i, k];
+    if (dir === 'right') return [i, N - 1 - k];
+    if (dir === 'up')    return [k, i];
+    return [N - 1 - k, i];
+  }
+
+  function move(dir){
+    if (over || busy) return;
+    var moved = false, gained = 0, dead = [], merged = [];
+    var next = [];
+    for (var r = 0; r < N; r++) next.push([null, null, null, null]);
+
+    for (var i = 0; i < N; i++) {
+      var line = [];
+      for (var k = 0; k < N; k++) {
+        var p = pos(dir, i, k);
+        if (grid[p[0]][p[1]]) line.push(grid[p[0]][p[1]]);
+      }
+      var out = [];
+      line.forEach(function(t){
+        var last = out[out.length - 1];
+        if (last && last.v === t.v && !last.merged) {
+          last.merged = true;
+          last.v *= 2;
+          gained += last.v;
+          var q = pos(dir, i, out.length - 1);
+          t.r = q[0]; t.c = q[1];
+          dead.push(t); moved = true;
+        } else {
+          var q2 = pos(dir, i, out.length);
+          if (t.r !== q2[0] || t.c !== q2[1]) moved = true;
+          t.r = q2[0]; t.c = q2[1];
+          out.push(t);
+        }
+      });
+      out.forEach(function(t){
+        next[t.r][t.c] = t;
+        if (t.merged) merged.push(t);
+      });
+    }
+    if (!moved) return;
+
+    grid = next;
+    busy = true;
+    tiles.forEach(function(t){
+      t.el.style.setProperty('--r', t.r);
+      t.el.style.setProperty('--c', t.c);
+    });
+    setScore(score + gained);
+
+    setTimeout(function(){
+      dead.forEach(function(t){ t.el.remove(); });
+      tiles = tiles.filter(function(t){ return dead.indexOf(t) < 0; });
+      merged.forEach(function(t){ t.merged = false; t.cls = 'pop'; paint(t); if (t.v === 2048 && !won) won = 'pending'; });
+      tiles.forEach(function(t){ if (t.cls === 'new') t.cls = ''; });
+      spawn();
+      busy = false;
+      if (won === 'pending') { won = true; show('你拼出了 2048', true); return; }
+      if (!canMove()) { over = true; show('游戏结束', false); }
+    }, 125);
+  }
+
+  function canMove(){
+    for (var r = 0; r < N; r++) for (var c = 0; c < N; c++) {
+      var t = grid[r][c];
+      if (!t) return true;
+      if (c < N - 1 && grid[r][c + 1] && grid[r][c + 1].v === t.v) return true;
+      if (r < N - 1 && grid[r + 1][c] && grid[r + 1][c].v === t.v) return true;
+    }
+    return false;
+  }
+
+  function show(text, canKeep){
+    msg.textContent = text;
+    keepBtn.style.display = canKeep ? '' : 'none';
+    overlay.classList.add('show');
+  }
+
+  // input
+  var keys = { ArrowLeft:'left', ArrowRight:'right', ArrowUp:'up', ArrowDown:'down', a:'left', d:'right', w:'up', s:'down' };
+  document.addEventListener('keydown', function(e){
+    var d = keys[e.key] || keys[(e.key || '').toLowerCase()];
+    if (d && !overlay.classList.contains('show')) { e.preventDefault(); move(d); }
+  });
+
+  var sx, sy;
+  board.addEventListener('touchstart', function(e){
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+  }, { passive: true });
+  board.addEventListener('touchend', function(e){
+    if (sx == null || overlay.classList.contains('show')) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  }, { passive: true });
+
+  document.getElementById('restart').onclick = start;
+  document.getElementById('again').onclick = start;
+  keepBtn.onclick = function(){ overlay.classList.remove('show'); };
+
+  start();
+})();
+</script>
+</body>
+</html>
